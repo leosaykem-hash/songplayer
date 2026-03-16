@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Jukebox Ultra - Ready</title>
+    <title>Jukebox Ultra - Final Fix</title>
     <script src="https://cdn.tailwindcss.com"></script>
     <script src="https://www.gstatic.com/firebasejs/9.22.1/firebase-app-compat.js"></script>
     <script src="https://www.gstatic.com/firebasejs/9.22.1/firebase-database-compat.js"></script>
@@ -16,13 +16,12 @@
         .animate-viz { animation: bounce 0.6s infinite ease-in-out; }
         .rx-float { position: absolute; bottom: 20%; left: 50%; transform: translateX(-50%); animation: floatUp 1.5s ease-out forwards; pointer-events: none; z-index: 100; font-size: 3rem; }
         @keyframes floatUp { 0% { opacity: 1; transform: translate(-50%, 0) scale(1); } 100% { opacity: 0; transform: translate(-50%, -200px) scale(2); } }
-        .scrollbar-hide::-webkit-scrollbar { display: none; }
     </style>
 </head>
 <body class="min-h-screen flex items-center justify-center p-4">
 
     <div id="app" class="w-full max-w-md space-y-6 relative z-10">
-        <div id="header-section" class="text-center space-y-4">
+        <div class="text-center space-y-4">
             <div id="viz-container" class="hidden flex justify-center items-end gap-1.5 h-10">
                 <div class="bar animate-viz" style="animation-delay: 0.1s"></div>
                 <div class="bar animate-viz" style="animation-delay: 0.3s"></div>
@@ -30,12 +29,12 @@
                 <div class="bar animate-viz" style="animation-delay: 0.4s"></div>
             </div>
             <h1 class="text-4xl font-black italic tracking-tighter">JUKEBOX <span class="text-purple-500 not-italic">X</span></h1>
-            <p id="room-status" class="text-[10px] text-gray-500 tracking-[0.3em] uppercase">Status: Offline</p>
+            <p id="room-status" class="text-[10px] text-gray-500 tracking-[0.3em] uppercase">Ready to Stream</p>
         </div>
 
         <div id="main-menu" class="grid grid-cols-2 gap-4">
             <button onclick="initApp('host')" class="purple-grad p-10 rounded-[2.5rem] font-bold shadow-2xl active:scale-95 transition text-lg">HOST</button>
-            <button onclick="initApp('guest')" class="glass p-10 rounded-[2.5rem] font-bold hover:bg-white/5 active:scale-95 transition text-lg border-white/10">GUEST</button>
+            <button onclick="initApp('guest')" class="glass p-10 rounded-[2.5rem] font-bold hover:bg-white/5 active:scale-95 transition text-lg">GUEST</button>
         </div>
 
         <div id="room-ui" class="hidden space-y-6">
@@ -44,48 +43,44 @@
                 <h2 id="room-id-display" class="text-6xl font-black font-mono text-purple-400 tracking-[0.1em] drop-shadow-[0_0_20px_rgba(168,85,247,0.5)]">------</h2>
             </div>
 
-            <div class="glass p-5 rounded-[2rem] space-y-4 shadow-xl">
+            <div class="glass p-5 rounded-[2rem] space-y-4">
                 <div id="yt-container" class="hidden rounded-2xl overflow-hidden aspect-video bg-black shadow-inner">
                     <div id="yt-player"></div>
                 </div>
                 <div class="space-y-2">
-                    <p id="np-title" class="text-sm font-bold text-purple-300 truncate text-center px-2">Ready to play</p>
+                    <p id="np-title" class="text-sm font-bold text-purple-300 truncate text-center">Waiting for music...</p>
                     <div class="w-full bg-white/5 h-2 rounded-full overflow-hidden">
-                        <div id="pg-bar" class="h-full bg-purple-500 w-0 transition-all duration-1000 shadow-[0_0_10px_#8B5CF6]"></div>
+                        <div id="pg-bar" class="h-full bg-purple-500 w-0 transition-all duration-1000"></div>
                     </div>
                 </div>
             </div>
 
             <div class="glass p-2.5 rounded-2xl flex gap-2 border-white/10 shadow-lg">
-                <input type="text" id="si" placeholder="ค้นหาเพลง / วางลิงก์ YouTube..." class="flex-1 bg-transparent text-sm focus:outline-none px-4">
-                <button onclick="searchMusic()" class="bg-white text-black p-2.5 rounded-xl active:scale-90 transition">
+                <input type="text" id="si" placeholder="ค้นหาหรือวางลิงก์ YouTube..." class="flex-1 bg-transparent text-sm focus:outline-none px-4">
+                <button onclick="searchMusic()" class="bg-white text-black p-2.5 rounded-xl">
                     <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"></circle><line x1="21" y1="21" x2="16.65" y2="16.65"></line></svg>
                 </button>
             </div>
-            <div id="sr" class="hidden glass p-3 rounded-2xl max-h-40 overflow-y-auto space-y-1 text-xs border-purple-500/20"></div>
+            <div id="sr" class="hidden glass p-3 rounded-2xl max-h-40 overflow-y-auto space-y-1 text-xs"></div>
 
             <div class="flex justify-around items-center py-2">
-                <button onclick="sendRx('🔥')" class="text-3xl hover:scale-125 transition active:scale-90">🔥</button>
-                <button onclick="sendRx('❤️')" class="text-3xl hover:scale-125 transition active:scale-90">❤️</button>
-                <button onclick="sendRx('🤣')" class="text-3xl hover:scale-125 transition active:scale-90">🤣</button>
-                <button onclick="sendRx('✨')" class="text-3xl hover:scale-125 transition active:scale-90">✨</button>
+                <button onclick="sendRx('🔥')" class="text-3xl hover:scale-125 transition">🔥</button>
+                <button onclick="sendRx('❤️')" class="text-3xl hover:scale-125 transition">❤️</button>
+                <button onclick="sendRx('🤣')" class="text-3xl hover:scale-125 transition">🤣</button>
             </div>
 
             <div class="flex gap-3">
-                <button id="skip-btn" onclick="skipSong()" class="hidden flex-1 py-4 glass rounded-2xl text-[10px] font-bold tracking-[0.2em] uppercase hover:bg-white/5">SKIP (HOST)</button>
-                <button id="vote-btn" onclick="voteSkip()" class="hidden flex-1 py-4 glass rounded-2xl text-[10px] font-bold tracking-[0.2em] uppercase hover:bg-purple-500/10 border-purple-500/30">VOTE SKIP (<span id="vc">0</span>)</button>
+                <button id="skip-btn" onclick="skipSong()" class="hidden flex-1 py-4 glass rounded-2xl text-[10px] font-bold tracking-[0.2em] uppercase">SKIP (HOST)</button>
+                <button id="vote-btn" onclick="voteSkip()" class="hidden flex-1 py-4 glass rounded-2xl text-[10px] font-bold tracking-[0.2em] uppercase">VOTE SKIP (<span id="vc">0</span>)</button>
             </div>
 
-            <div class="space-y-2">
-                <p class="text-[10px] text-gray-500 uppercase tracking-widest ml-1">Up Next</p>
-                <div id="ql" class="space-y-2 max-h-32 overflow-y-auto scrollbar-hide"></div>
-            </div>
+            <div id="ql" class="space-y-2 max-h-32 overflow-y-auto"></div>
         </div>
     </div>
 
     <script src="https://www.youtube.com/iframe_api"></script>
     <script>
-        // --- YOUR FIREBASE CONFIG ---
+        // --- FIXED CONFIG ---
         const firebaseConfig = {
             apiKey: "AIzaSyCCDqHwUUt-Eh7DJkWojFgvgqsGj8_ygbk",
             authDomain: "song01-135a8.firebaseapp.com",
@@ -126,7 +121,7 @@
             if(vid) { addSong(vid, "YouTube Track"); return; }
             const r = document.getElementById('sr');
             r.classList.remove('hidden');
-            r.innerHTML = `<div onclick="addSong('dQw4w9WgXcQ','Rick Astley')" class="p-3 hover:bg-white/5 cursor-pointer rounded-xl border-b border-white/5">Rick Astley - Never Gonna Give You Up</div>
+            r.innerHTML = `<div onclick="addSong('dQw4w9WgXcQ','Rick Astley')" class="p-3 hover:bg-white/5 cursor-pointer rounded-xl">Rick Astley - Never Gonna Give You Up</div>
                            <div onclick="addSong('jfKfPfyJRdk','Lofi Girl')" class="p-3 hover:bg-white/5 cursor-pointer rounded-xl">Lofi Hip Hop - Study Beats</div>`;
         }
 
@@ -140,7 +135,7 @@
             db.ref(`rooms/${currentRoom}/queue`).on('value', snap => {
                 const data = snap.val();
                 queue = data ? Object.entries(data).map(([id, v]) => ({id, ...v})) : [];
-                document.getElementById('ql').innerHTML = queue.map((s, i) => `<div class="glass p-3 px-5 rounded-2xl text-[10px] flex justify-between items-center"><span>#${i+1} ${s.title}</span><span class="text-purple-500 font-bold uppercase">Ready</span></div>`).join('');
+                document.getElementById('ql').innerHTML = queue.map((s, i) => `<div class="glass p-3 rounded-2xl text-[10px] flex justify-between"><span>#${i+1} ${s.title}</span><span class="text-purple-500 font-bold uppercase">Ready</span></div>`).join('');
                 if(role === 'host' && queue.length > 0 && (!player || player.getPlayerState() !== 1)) playNext();
             });
             db.ref(`rooms/${currentRoom}/sync`).on('value', snap => {
