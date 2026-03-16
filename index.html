@@ -1,0 +1,219 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Jukebox Ultra - Big & Fast</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://www.gstatic.com/firebasejs/9.22.1/firebase-app-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/9.22.1/firebase-database-compat.js"></script>
+    <style>
+        body { background: #050505; color: #fff; font-family: 'Inter', sans-serif; overflow-x: hidden; }
+        .glass { background: rgba(255, 255, 255, 0.03); border: 1px solid rgba(255, 255, 255, 0.1); backdrop-filter: blur(12px); }
+        .purple-grad { background: linear-gradient(135deg, #7C3AED 0%, #5B21B6 100%); }
+        
+        /* Visualizer */
+        .bar { width: 4px; height: 16px; background: #8B5CF6; border-radius: 10px; }
+        @keyframes bounce { 0%, 100% { transform: scaleY(1); } 50% { transform: scaleY(2); } }
+        .animate-viz { animation: bounce 0.6s infinite ease-in-out; }
+
+        /* Reaction Animation */
+        .rx-float { position: absolute; bottom: 20%; left: 50%; transform: translateX(-50%); animation: floatUp 1.5s ease-out forwards; pointer-events: none; z-index: 100; font-size: 3rem; }
+        @keyframes floatUp { 0% { opacity: 1; transform: translate(-50%, 0) scale(1); } 100% { opacity: 0; transform: translate(-50%, -200px) scale(2); } }
+        
+        /* Custom Scrollbar */
+        .scrollbar-hide::-webkit-scrollbar { display: none; }
+    </style>
+</head>
+<body class="min-h-screen flex items-center justify-center p-4">
+
+    <div id="app" class="w-full max-w-md space-y-6 relative z-10">
+        <div id="header-section" class="text-center space-y-4">
+            <div id="viz-container" class="hidden flex justify-center items-end gap-1.5 h-10">
+                <div class="bar animate-viz" style="animation-delay: 0.1s"></div>
+                <div class="bar animate-viz" style="animation-delay: 0.3s"></div>
+                <div class="bar animate-viz" style="animation-delay: 0.2s"></div>
+                <div class="bar animate-viz" style="animation-delay: 0.4s"></div>
+                <div class="bar animate-viz" style="animation-delay: 0.15s"></div>
+            </div>
+            <h1 class="text-4xl font-black italic tracking-tighter">JUKEBOX <span class="text-purple-500 not-italic">X</span></h1>
+            <p id="room-status" class="text-[10px] text-gray-500 tracking-[0.3em] uppercase">Ready to Stream</p>
+        </div>
+
+        <div id="main-menu" class="grid grid-cols-2 gap-4">
+            <button onclick="initApp('host')" class="purple-grad p-10 rounded-[2.5rem] font-bold shadow-2xl active:scale-95 transition text-lg">HOST</button>
+            <button onclick="initApp('guest')" class="glass p-10 rounded-[2.5rem] font-bold hover:bg-white/5 active:scale-95 transition text-lg border-white/10">GUEST</button>
+        </div>
+
+        <div id="room-ui" class="hidden space-y-6">
+            
+            <div class="glass p-8 rounded-[2rem] text-center shadow-2xl border-purple-500/20">
+                <p class="text-[10px] text-gray-500 tracking-[0.4em] uppercase mb-2">Room Code</p>
+                <h2 id="room-id-display" class="text-6xl font-black font-mono text-purple-400 tracking-[0.1em] drop-shadow-[0_0_20px_rgba(168,85,247,0.5)]">
+                    ------
+                </h2>
+            </div>
+
+            <div class="glass p-5 rounded-[2rem] space-y-4 shadow-xl">
+                <div id="yt-container" class="hidden rounded-2xl overflow-hidden aspect-video bg-black shadow-inner">
+                    <div id="yt-player"></div>
+                </div>
+                <div class="space-y-2">
+                    <p id="np-title" class="text-sm font-bold text-purple-300 truncate text-center px-2">Waiting for music...</p>
+                    <div class="w-full bg-white/5 h-2 rounded-full overflow-hidden">
+                        <div id="pg-bar" class="h-full bg-purple-500 w-0 transition-all duration-1000 shadow-[0_0_10px_#8B5CF6]"></div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="glass p-2.5 rounded-2xl flex gap-2 border-white/10 shadow-lg">
+                <input type="text" id="si" placeholder="ค้นหาเพลง / วางลิงก์ YouTube..." class="flex-1 bg-transparent text-sm focus:outline-none px-4">
+                <button onclick="searchMusic()" class="bg-white text-black p-2.5 rounded-xl active:scale-90 transition">
+                    <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"></circle><line x1="21" y1="21" x2="16.65" y2="16.65"></line></svg>
+                </button>
+            </div>
+            <div id="sr" class="hidden glass p-3 rounded-2xl max-h-40 overflow-y-auto space-y-1 text-xs border-purple-500/20"></div>
+
+            <div class="flex justify-around items-center py-2">
+                <button onclick="sendRx('🔥')" class="text-3xl hover:scale-125 transition active:scale-90">🔥</button>
+                <button onclick="sendRx('❤️')" class="text-3xl hover:scale-125 transition active:scale-90">❤️</button>
+                <button onclick="sendRx('🤣')" class="text-3xl hover:scale-125 transition active:scale-90">🤣</button>
+                <button onclick="sendRx('✨')" class="text-3xl hover:scale-125 transition active:scale-90">✨</button>
+            </div>
+
+            <div class="flex gap-3">
+                <button id="skip-btn" onclick="skipSong()" class="hidden flex-1 py-4 glass rounded-2xl text-[10px] font-bold tracking-[0.2em] uppercase hover:bg-white/5">SKIP (HOST)</button>
+                <button id="vote-btn" onclick="voteSkip()" class="hidden flex-1 py-4 glass rounded-2xl text-[10px] font-bold tracking-[0.2em] uppercase hover:bg-purple-500/10 border-purple-500/30">VOTE SKIP (<span id="vc">0</span>)</button>
+            </div>
+
+            <div class="space-y-2">
+                <p class="text-[10px] text-gray-500 uppercase tracking-widest ml-1">Up Next</p>
+                <div id="ql" class="space-y-2 max-h-32 overflow-y-auto scrollbar-hide"></div>
+            </div>
+        </div>
+    </div>
+
+    <script src="https://www.youtube.com/iframe_api"></script>
+    <script>
+        // Firebase Setup (ใช้ Config เดิมของคุณ)
+        const firebaseConfig = { databaseURL: "https://testing-project-default-rtdb.firebaseio.com/" };
+        firebase.initializeApp(firebaseConfig);
+        const db = firebase.database();
+        
+        let role = "", currentRoom = "", player, queue = [];
+
+        function initApp(mode) {
+            role = mode;
+            document.getElementById('main-menu').classList.add('hidden');
+            document.getElementById('room-ui').classList.remove('hidden');
+            
+            if(role === 'host') {
+                currentRoom = Math.floor(100000 + Math.random() * 900000).toString();
+                document.getElementById('yt-container').classList.remove('hidden');
+                document.getElementById('skip-btn').classList.remove('hidden');
+                document.getElementById('viz-container').classList.remove('hidden');
+                listenRx();
+            } else {
+                currentRoom = prompt("กรอกรหัสห้อง 6 หลัก:");
+                if(!currentRoom) return location.reload();
+                document.getElementById('vote-btn').classList.remove('hidden');
+            }
+            
+            document.getElementById('room-id-display').innerText = currentRoom;
+            document.getElementById('room-status').innerText = `ROOM ID: ${currentRoom}`;
+            startDataSync();
+        }
+
+        // ระบบค้นหาและเพิ่มเพลง
+        function searchMusic() {
+            const q = document.getElementById('si').value;
+            const vid = q.match(/(?:https?:\/\/)?(?:www\.)?youtu(?:\.be\/|be\.com\/watch\?v=)([\w-]{11})/)?.[1];
+            if(vid) { addSong(vid, "YouTube Track"); return; }
+            
+            const r = document.getElementById('sr');
+            r.classList.remove('hidden');
+            r.innerHTML = `<div onclick="addSong('dQw4w9WgXcQ','Rick Astley')" class="p-3 hover:bg-white/5 cursor-pointer rounded-xl border-b border-white/5">Rick Astley - Never Gonna Give You Up</div>
+                           <div onclick="addSong('jfKfPfyJRdk','Lofi Girl')" class="p-3 hover:bg-white/5 cursor-pointer rounded-xl">Lofi Hip Hop - Study Beats</div>`;
+        }
+
+        function addSong(vid, title) {
+            db.ref(`rooms/${currentRoom}/queue`).push({ vid, title, time: Date.now() });
+            document.getElementById('sr').classList.add('hidden');
+            document.getElementById('si').value = "";
+        }
+
+        // ระบบซิงค์ข้อมูล Real-time
+        function startDataSync() {
+            db.ref(`rooms/${currentRoom}/queue`).on('value', snap => {
+                const data = snap.val();
+                queue = data ? Object.entries(data).map(([id, v]) => ({id, ...v})) : [];
+                document.getElementById('ql').innerHTML = queue.map((s, i) => `<div class="glass p-3 px-5 rounded-2xl text-[10px] flex justify-between items-center animate-fade-in"><span>#${i+1} ${s.title}</span><span class="text-purple-500 font-bold">QUEUED</span></div>`).join('');
+                if(role === 'host' && queue.length > 0 && (!player || player.getPlayerState() !== 1)) playNext();
+            });
+
+            db.ref(`rooms/${currentRoom}/sync`).on('value', snap => {
+                const s = snap.val();
+                if(s && role === 'guest') {
+                    document.getElementById('pg-bar').style.width = `${(s.c/s.d)*100}%`;
+                    document.getElementById('np-title').innerText = s.t;
+                }
+            });
+
+            db.ref(`rooms/${currentRoom}/votes`).on('value', snap => {
+                const v = snap.val() || 0;
+                document.getElementById('vc').innerText = v;
+                if(role === 'host' && v >= 2) { db.ref(`rooms/${currentRoom}/votes`).set(0); playNext(); }
+            });
+        }
+
+        // YouTube Player Logic
+        function onYouTubeIframeAPIReady() {
+            player = new YT.Player('yt-player', {
+                height: '100%', width: '100%',
+                playerVars: { 'autoplay': 1, 'controls': 0, 'rel': 0 },
+                events: { 
+                    'onStateChange': e => { if(e.data === 0) playNext(); },
+                    'onReady': () => { if(role === 'host') setInterval(syncProgress, 1000); }
+                }
+            });
+        }
+
+        function syncProgress() {
+            if(player && player.getCurrentTime) {
+                const c = player.getCurrentTime(), d = player.getDuration(), t = player.getVideoData().title;
+                document.getElementById('pg-bar').style.width = `${(c/d)*100}%`;
+                document.getElementById('np-title').innerText = t;
+                db.ref(`rooms/${currentRoom}/sync`).set({ c, d, t });
+            }
+        }
+
+        function playNext() {
+            if(queue.length > 0) {
+                const next = queue[0];
+                player.loadVideoById(next.vid);
+                db.ref(`rooms/${currentRoom}/queue/${next.id}`).remove();
+                db.ref(`rooms/${currentRoom}/votes`).set(0);
+            }
+        }
+
+        function skipSong() { if(role === 'host') playNext(); }
+        function voteSkip() { db.ref(`rooms/${currentRoom}/votes`).transaction(v => (v || 0) + 1); document.getElementById('vote-btn').disabled = true; }
+        
+        // Reaction System
+        function sendRx(emoji) { db.ref(`rooms/${currentRoom}/rx`).set({ e: emoji, t: Date.now() }); }
+        function listenRx() {
+            db.ref(`rooms/${currentRoom}/rx`).on('value', snap => {
+                const d = snap.val();
+                if(d && Date.now() - d.t < 2000) showFloatingEmoji(d.e);
+            });
+        }
+        function showFloatingEmoji(e) {
+            const div = document.createElement('div');
+            div.className = "rx-float";
+            div.innerText = e;
+            document.body.appendChild(div);
+            setTimeout(() => div.remove(), 1500);
+        }
+    </script>
+</body>
+</html>
